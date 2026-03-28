@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Pulse — Global Usage Monitor</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{
+  --bg:#030712;--surface:rgba(255,255,255,0.04);--border:rgba(255,255,255,0.08);
+  --accent:#00f5c4;--accent2:#7c3aed;--accent3:#f59e0b;
+  --text:#f1f5f9;--muted:#64748b;
+  --high:#00f5c4;--moderate:#f59e0b;--low:#6366f1;--danger:#ef4444;
+  --font-d:'Syne',sans-serif;--font-m:'JetBrains Mono',monospace;
+  --glow:0 0 40px rgba(0,245,196,0.15);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:var(--bg);color:var(--text);font-family:var(--font-d);min-height:100vh;overflow-x:hidden;position:relative}
+body::before{content:'';position:fixed;inset:0;background-image:linear-gradient(rgba(0,245,196,0.03) 1px,transparent 1px),linear-gradient(90deg,rgba(0,245,196,0.03) 1px,transparent 1px);background-size:60px 60px;animation:gridPulse 8s ease-in-out infinite;pointer-events:none;z-index:0}
+body::after{content:'';position:fixed;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(ellipse 60% 40% at 20% 30%,rgba(0,245,196,0.05) 0%,transparent 60%),radial-gradient(ellipse 40% 60% at 80% 70%,rgba(124,58,237,0.06) 0%,transparent 60%);animation:bgShift 15s ease-in-out infinite alternate;pointer-events:none;z-index:0}
+@keyframes gridPulse{0%,100%{opacity:.5}50%{opacity:1}}
+@keyframes bgShift{0%{transform:translate(0,0)}100%{transform:translate(2%,3%)}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes ripple{0%{opacity:.5;transform:scale(1)}100%{opacity:0;transform:scale(2.5)}}
+@keyframes pinRipple{0%{transform:scale(.8);opacity:.6}100%{transform:scale(2.5);opacity:0}}
+@keyframes slideIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes iconPulse{0%,100%{box-shadow:0 0 24px rgba(0,245,196,.3)}50%{box-shadow:0 0 40px rgba(0,245,196,.6)}}
+@keyframes dashAnim{to{stroke-dashoffset:-20}}
+
+.container{max-width:1440px;margin:0 auto;padding:24px;position:relative;z-index:1}
+
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;flex-wrap:wrap;gap:16px}
+.logo{display:flex;align-items:center;gap:12px}
+.logo-icon{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 0 24px rgba(0,245,196,.3);animation:iconPulse 3s ease-in-out infinite}
+.logo-text h1{font-size:1.5rem;font-weight:800;letter-spacing:-.5px;line-height:1}
+.logo-text span{color:var(--accent)}
+.logo-text p{font-family:var(--font-m);font-size:.65rem;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:2px}
+.header-controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lang-toggle{display:flex;gap:4px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:4px}
+.lang-btn{padding:6px 14px;border:none;border-radius:6px;background:transparent;color:var(--muted);font-family:var(--font-d);font-size:.8rem;font-weight:600;cursor:pointer;transition:all .2s}
+.lang-btn.active{background:var(--accent);color:var(--bg)}
+.mode-toggle{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 16px;cursor:pointer;transition:all .3s;user-select:none}
+.mode-toggle:hover{border-color:var(--accent);box-shadow:var(--glow)}
+.toggle-label{font-size:.8rem;font-weight:600;color:var(--muted);font-family:var(--font-m);letter-spacing:1px;text-transform:uppercase}
+.toggle-switch{width:36px;height:20px;background:var(--border);border-radius:10px;position:relative;transition:background .3s}
+.toggle-switch.on{background:var(--accent)}
+.toggle-knob{position:absolute;top:2px;left:2px;width:16px;height:16px;background:white;border-radius:50%;transition:transform .3s;box-shadow:0 2px 4px rgba(0,0,0,.3)}
+.toggle-switch.on .toggle-knob{transform:translateX(16px)}
+
+.status-bar{display:flex;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:14px 24px;margin-bottom:24px;flex-wrap:wrap;gap:12px;backdrop-filter:blur(12px)}
+.global-status{display:flex;align-items:center;gap:12px}
+.status-dot{width:12px;height:12px;border-radius:50%;background:currentColor;box-shadow:0 0 12px currentColor;animation:blink 1.5s ease-in-out infinite;position:relative;flex-shrink:0}
+.status-dot::after{content:'';position:absolute;inset:-4px;border-radius:50%;border:2px solid currentColor;opacity:0;animation:ripple 1.5s ease-in-out infinite}
+.status-label{font-weight:700;font-size:.95rem;letter-spacing:.5px}
+.status-sub{font-family:var(--font-m);font-size:.7rem;color:var(--muted)}
+.status-stats{display:flex;gap:28px;flex-wrap:wrap}
+.stat-item{text-align:center}
+.stat-value{font-size:1.35rem;font-weight:800;font-family:var(--font-m);color:var(--accent);line-height:1}
+.stat-label{font-size:.63rem;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-top:2px}
+.live-badge{display:flex;align-items:center;gap:6px;background:rgba(0,245,196,.1);border:1px solid rgba(0,245,196,.2);border-radius:20px;padding:6px 14px;font-family:var(--font-m);font-size:.72rem;font-weight:500;color:var(--accent);letter-spacing:1px}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);animation:blink 1s infinite}
+
+.main-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px;margin-bottom:20px}
+.bottom-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:20px}
+@media(max-width:1100px){.main-grid,.bottom-grid{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){.main-grid,.bottom-grid{grid-template-columns:1fr}}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:20px;backdrop-filter:blur(12px);transition:border-color .3s,box-shadow .3s;position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:0;transition:opacity .3s}
+.card:hover{border-color:rgba(0,245,196,.2);box-shadow:var(--glow)}
+.card:hover::before{opacity:1}
+.card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.card-title{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:2px;color:var(--muted);font-family:var(--font-m)}
+.card-badge{font-family:var(--font-m);font-size:.65rem;padding:3px 10px;border-radius:20px;border:1px solid var(--border);color:var(--muted)}
+.span-2{grid-column:span 2}
+.span-3{grid-column:1/-1}
+@media(max-width:1100px){.span-2{grid-column:span 2}.span-3{grid-column:span 2}}
+@media(max-width:700px){.span-2,.span-3{grid-column:span 1}}
+
+#worldMap{width:100%;height:230px;position:relative;margin-top:8px}
+.map-bg{width:100%;height:100%;border-radius:10px;background:rgba(0,0,0,.3);position:relative;overflow:hidden}
+#mapSvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.region-pin{position:absolute;display:flex;flex-direction:column;align-items:center;cursor:pointer;transition:transform .2s;z-index:2}
+.region-pin:hover{transform:scale(1.2)}
+.pin-dot{width:13px;height:13px;border-radius:50%;border:2px solid currentColor;background:rgba(0,0,0,.4);position:relative;transition:all .4s}
+.pin-active .pin-dot::after{content:'';position:absolute;inset:-5px;border-radius:50%;border:1px solid currentColor;opacity:.5;animation:pinRipple 2s ease-in-out infinite}
+.pin-label{font-family:var(--font-m);font-size:.56rem;margin-top:3px;white-space:nowrap;background:rgba(0,0,0,.75);padding:2px 6px;border-radius:4px;color:var(--text)}
+.pin-usage{font-family:var(--font-m);font-size:.53rem;color:var(--muted);text-align:center}
+
+.region-card{display:flex;flex-direction:column;gap:8px}
+.region-item{display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(0,0,0,.2);border-radius:10px;border:1px solid var(--border);transition:all .3s;position:relative;overflow:hidden}
+.region-item.active{border-color:rgba(0,245,196,.2);background:rgba(0,245,196,.03)}
+.region-item::after{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:currentColor;opacity:0;transition:opacity .3s}
+.region-item.active::after{opacity:1}
+.region-flag{font-size:1.2rem;flex-shrink:0}
+.region-info{flex:1;min-width:0}
+.region-name{font-size:.84rem;font-weight:700;line-height:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.region-time{font-family:var(--font-m);font-size:.67rem;color:var(--muted);margin-top:2px}
+.region-bar-wrap{width:80px;flex-shrink:0}
+.region-bar{height:6px;background:rgba(255,255,255,.06);border-radius:3px;overflow:hidden}
+.region-fill{height:100%;border-radius:3px;transition:width 1.5s cubic-bezier(.4,0,.2,1)}
+.region-pct{font-family:var(--font-m);font-size:.63rem;color:var(--muted);text-align:right;margin-top:3px}
+.status-pill{font-size:.58rem;font-family:var(--font-m);padding:3px 8px;border-radius:20px;font-weight:600;white-space:nowrap;border:1px solid currentColor}
+
+.clock-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:4px}
+.clock-item{background:rgba(0,0,0,.3);border-radius:10px;padding:10px;text-align:center;border:1px solid var(--border);transition:border-color .3s}
+.clock-item.active{border-color:rgba(0,245,196,.25)}
+.clock-flag{font-size:1.1rem}
+.clock-time{font-family:var(--font-m);font-size:.95rem;font-weight:600;letter-spacing:1px;margin:2px 0}
+.clock-name{font-size:.58rem;color:var(--muted);font-family:var(--font-m)}
+.clock-status{font-size:.53rem;padding:2px 6px;border-radius:10px;margin-top:4px;display:inline-block;font-family:var(--font-m);border:1px solid currentColor}
+
+.best-slot{background:rgba(0,245,196,.05);border:1px solid rgba(0,245,196,.18);border-radius:10px;padding:12px 16px;margin-bottom:10px}
+.best-slot-title{font-size:.7rem;font-weight:700;color:var(--accent);font-family:var(--font-m);text-transform:uppercase;letter-spacing:1px}
+.best-slot-time{font-size:1.35rem;font-weight:800;font-family:var(--font-m);margin:4px 0;color:var(--text)}
+.best-slot-why{font-size:.7rem;color:var(--muted);line-height:1.5}
+.low-slot{background:rgba(99,102,241,.05);border-color:rgba(99,102,241,.2)}
+.low-slot .best-slot-title{color:var(--low)}
+.today-date{font-family:var(--font-m);font-size:.64rem;color:var(--muted);margin-bottom:10px}
+.note-box{background:rgba(245,158,11,.04);border:1px solid rgba(245,158,11,.12);border-radius:8px;padding:9px 12px;font-size:.68rem;color:var(--muted);font-family:var(--font-m);line-height:1.6;margin-top:10px}
+.note-box strong{color:var(--accent3)}
+
+.feed{display:flex;flex-direction:column;gap:8px;max-height:220px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--border) transparent}
+.feed-item{display:flex;gap:10px;align-items:flex-start;font-size:.72rem;animation:slideIn .4s ease;padding:8px 12px;background:rgba(0,0,0,.2);border-radius:8px;border-left:2px solid}
+.feed-time{font-family:var(--font-m);color:var(--muted);font-size:.62rem;white-space:nowrap;flex-shrink:0;margin-top:1px}
+.feed-text{color:var(--text);line-height:1.4}
+.chart-wrap{position:relative;height:175px}
+.gauge-wrap{display:flex;align-items:center;justify-content:center;padding:4px 0}
+
+.rtl{direction:rtl;text-align:right}
+.rtl header,.rtl .status-bar,.rtl .card-header,.rtl .global-status,.rtl .header-controls,.rtl .region-item,.rtl .feed-item,.rtl .logo{flex-direction:row-reverse}
+.rtl .region-item::after{left:auto;right:0;border-radius:3px 0 0 3px}
+.rtl .feed-item{border-left:none;border-right:2px solid}
+.rtl .region-pct{text-align:left}
+
+footer{text-align:center;padding:24px;color:var(--muted);font-size:.68rem;font-family:var(--font-m);letter-spacing:1px;margin-top:20px}
+@media(max-width:700px){header{justify-content:center}.logo{justify-content:center}.clock-grid{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">⚡</div>
+    <div class="logo-text">
+      <h1>AI <span>Pulse</span></h1>
+      <p class="en-t">Global Activity Monitor · Real Clock Data</p>
+      <p class="ar-t" style="display:none">مراقب النشاط العالمي · بيانات الساعة الحقيقية</p>
+    </div>
+  </div>
+  <div class="header-controls">
+    <div class="lang-toggle">
+      <button class="lang-btn active" onclick="setLang('en')">EN</button>
+      <button class="lang-btn" onclick="setLang('ar')">عربي</button>
+    </div>
+    <div class="mode-toggle" onclick="toggleLive()">
+      <span class="toggle-label en-t">Live</span>
+      <span class="toggle-label ar-t" style="display:none">مباشر</span>
+      <div class="toggle-switch on" id="modeSwitch"><div class="toggle-knob"></div></div>
+    </div>
+  </div>
+</header>
+
+<div class="status-bar">
+  <div class="global-status">
+    <div class="status-dot" id="sDot" style="color:var(--high)"></div>
+    <div>
+      <div class="status-label" id="sLabel">—</div>
+      <div class="status-sub" id="sSub">—</div>
+    </div>
+  </div>
+  <div class="status-stats">
+    <div class="stat-item">
+      <div class="stat-value" id="sActive">—</div>
+      <div class="stat-label en-t">Active Regions</div>
+      <div class="stat-label ar-t" style="display:none">مناطق نشطة</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="sUtc">—</div>
+      <div class="stat-label en-t">UTC Now</div>
+      <div class="stat-label ar-t" style="display:none">UTC الآن</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-value" id="sDay">—</div>
+      <div class="stat-label en-t">Day</div>
+      <div class="stat-label ar-t" style="display:none">اليوم</div>
+    </div>
+  </div>
+  <div class="live-badge"><div class="live-dot"></div><span class="en-t">REAL-TIME</span><span class="ar-t" style="display:none">وقت حقيقي</span></div>
+</div>
+
+<div class="main-grid">
+
+  <!-- MAP -->
+  <div class="card span-3">
+    <div class="card-header">
+      <span class="card-title en-t">Global Activity Map — Real Local Times</span>
+      <span class="card-title ar-t" style="display:none">خريطة النشاط العالمي — أوقات محلية حقيقية</span>
+      <span class="card-badge" id="mapUtc">—</span>
+    </div>
+    <div id="worldMap">
+      <div class="map-bg" id="mapBg">
+        <svg id="mapSvg"></svg>
+        <div class="region-pin" id="pin-sv"  style="left:9%;top:33%"> <div class="pin-dot"></div><div class="pin-label">Silicon Valley</div><div class="pin-usage" id="pu-sv">—</div></div>
+        <div class="region-pin" id="pin-ny"  style="left:19%;top:26%"><div class="pin-dot"></div><div class="pin-label">New York</div>      <div class="pin-usage" id="pu-ny">—</div></div>
+        <div class="region-pin" id="pin-ldn" style="left:41%;top:18%"><div class="pin-dot"></div><div class="pin-label">London</div>        <div class="pin-usage" id="pu-ldn">—</div></div>
+        <div class="region-pin" id="pin-ber" style="left:47%;top:15%"><div class="pin-dot"></div><div class="pin-label">Berlin</div>        <div class="pin-usage" id="pu-ber">—</div></div>
+        <div class="region-pin" id="pin-ara" style="left:57%;top:35%"><div class="pin-dot"></div><div class="pin-label">Arabian Region</div><div class="pin-usage" id="pu-ara">—</div></div>
+        <div class="region-pin" id="pin-blr" style="left:68%;top:38%"><div class="pin-dot"></div><div class="pin-label">Bangalore</div>     <div class="pin-usage" id="pu-blr">—</div></div>
+        <div style="position:absolute;bottom:6px;right:12px;font-family:'JetBrains Mono',monospace;font-size:.52rem;color:#475569;opacity:.5">AI PULSE · REAL CLOCK</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- LIVE CLOCKS -->
+  <div class="card span-2">
+    <div class="card-header">
+      <span class="card-title en-t">Live Local Clocks</span>
+      <span class="card-title ar-t" style="display:none">الساعات المحلية المباشرة</span>
+    </div>
+    <div class="clock-grid" id="clockGrid"></div>
+  </div>
+
+  <!-- GAUGE -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title en-t">Working Hours Load</span>
+      <span class="card-title ar-t" style="display:none">حمل ساعات العمل</span>
+    </div>
+    <div class="gauge-wrap"><canvas id="gaugeCanvas" width="180" height="108"></canvas></div>
+    <div style="text-align:center;margin-top:-4px">
+      <div style="font-size:1.5rem;font-weight:800;font-family:'JetBrains Mono',monospace;color:var(--accent)" id="gaugeVal">—</div>
+      <div style="font-size:.6rem;color:var(--muted);font-family:'JetBrains Mono',monospace" class="en-t">REGIONS IN WORKING HOURS NOW</div>
+      <div style="font-size:.6rem;color:var(--muted);font-family:'JetBrains Mono',monospace;display:none" class="ar-t">مناطق في ساعات العمل الآن</div>
+    </div>
+    <div class="note-box">
+      <strong class="en-t">Real data:</strong><span class="en-t"> Uses your device clock + IANA timezone database. Working hours = Mon–Fri 08–18 local (Arabian Region: Sun–Thu 08–17).</span>
+      <strong class="ar-t" style="display:none">بيانات حقيقية:</strong><span class="ar-t" style="display:none"> تستخدم ساعة جهازك + قاعدة بيانات IANA للمناطق الزمنية. ساعات العمل = الاثنين–الجمعة 08–18 (المنطقة العربية: الأحد–الخميس 08–17).</span>
+    </div>
+  </div>
+
+  <!-- REGION STATUS -->
+  <div class="card span-2">
+    <div class="card-header">
+      <span class="card-title en-t">Region Status</span>
+      <span class="card-title ar-t" style="display:none">حالة المناطق</span>
+      <span class="card-badge" id="rCount">—</span>
+    </div>
+    <div class="region-card" id="regionList"></div>
+  </div>
+
+  <!-- 24H CHART -->
+  <div class="card span-2">
+    <div class="card-header">
+      <span class="card-title en-t">Today's 24H — Regions Active per UTC Hour</span>
+      <span class="card-title ar-t" style="display:none">اليوم 24 ساعة — المناطق النشطة لكل ساعة UTC</span>
+    </div>
+    <div class="chart-wrap"><canvas id="lineChart"></canvas></div>
+  </div>
+
+  <!-- BEST TIME -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title en-t">Best Time to Work Today</span>
+      <span class="card-title ar-t" style="display:none">أفضل وقت للعمل اليوم</span>
+    </div>
+    <div class="today-date" id="todayDate">—</div>
+    <div id="bestTimeBlock">—</div>
+    <div class="note-box">
+      <strong class="en-t">How:</strong><span class="en-t"> For each UTC hour today we count real region overlaps. Peak = maximum overlap. Quiet = minimum (or zero). Refreshes daily.</span>
+      <strong class="ar-t" style="display:none">الطريقة:</strong><span class="ar-t" style="display:none"> لكل ساعة UTC اليوم نحسب التداخلات الحقيقية. الذروة = أقصى تداخل. الهدوء = أدنى أو صفر. يتجدد يومياً.</span>
+    </div>
+  </div>
+
+</div>
+
+<div class="bottom-grid">
+
+  <!-- FEED -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title en-t">Live Region Events</span>
+      <span class="card-title ar-t" style="display:none">أحداث المناطق المباشرة</span>
+      <span class="card-badge" id="feedBadge">0</span>
+    </div>
+    <div class="feed" id="activityFeed"></div>
+  </div>
+
+  <!-- DONUT -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title en-t">Working Hours Per Region Today</span>
+      <span class="card-title ar-t" style="display:none">ساعات العمل لكل منطقة اليوم</span>
+    </div>
+    <div class="chart-wrap" style="height:165px"><canvas id="donutChart"></canvas></div>
+  </div>
+
+  <!-- FORECAST -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title en-t">Next 6 Hours — Regions Active</span>
+      <span class="card-title ar-t" style="display:none">الساعات الـ6 القادمة</span>
+    </div>
+    <div class="chart-wrap" style="height:165px"><canvas id="barChart"></canvas></div>
+  </div>
+
+</div>
+
+<footer>
+  AI PULSE &nbsp;|&nbsp;
+  <span class="en-t">All data derived from your device clock + real IANA timezones. No backend. No fake numbers.</span>
+  <span class="ar-t" style="display:none">جميع البيانات من ساعة جهازك + مناطق IANA الحقيقية. لا خادم. لا أرقام وهمية.</span>
+</footer>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+// REGIONS — 100% real configuration
+// workDays: JS getDay() — 0=Sun,1=Mon,...,6=Sat
+// peakStart/peakEnd: local hour (24h)
+// Arabian region uses Sun-Thu workweek
+// ═══════════════════════════════════════════════════
+const REGIONS = [
+  { id:'sv',  name:'Silicon Valley', nameAr:'سيليكون فالي',    flag:'🇺🇸', tz:'America/Los_Angeles', peakStart:8,  peakEnd:18, color:'#00f5c4', workDays:[1,2,3,4,5] },
+  { id:'ny',  name:'New York',       nameAr:'نيويورك',           flag:'🇺🇸', tz:'America/New_York',    peakStart:8,  peakEnd:18, color:'#f59e0b', workDays:[1,2,3,4,5] },
+  { id:'ldn', name:'London',         nameAr:'لندن',              flag:'🇬🇧', tz:'Europe/London',       peakStart:8,  peakEnd:18, color:'#38bdf8', workDays:[1,2,3,4,5] },
+  { id:'ber', name:'Berlin',         nameAr:'برلين',             flag:'🇩🇪', tz:'Europe/Berlin',       peakStart:8,  peakEnd:18, color:'#a78bfa', workDays:[1,2,3,4,5] },
+  { id:'ara', name:'Arabian Region', nameAr:'المنطقة العربية',  flag:'🇸🇦', tz:'Asia/Riyadh',         peakStart:8,  peakEnd:17, color:'#fbbf24', workDays:[0,1,2,3,4] },
+  { id:'blr', name:'Bangalore',      nameAr:'بنغالور',           flag:'🇮🇳', tz:'Asia/Kolkata',        peakStart:9,  peakEnd:19, color:'#fb7185', workDays:[1,2,3,4,5] },
+];
+
+const PIN_POS = { sv:{x:.09,y:.33}, ny:{x:.19,y:.26}, ldn:{x:.41,y:.18}, ber:{x:.47,y:.15}, ara:{x:.57,y:.35}, blr:{x:.68,y:.38} };
+
+let isLive = true;
+let currentLang = 'en';
+let charts = {};
+let feedCount = 0;
+
+// ═══════════════════════════════════════════════════
+// REAL TIMEZONE ENGINE — Intl.DateTimeFormat only
+// ═══════════════════════════════════════════════════
+function getLocalParts(tz, date) {
+  date = date || new Date();
+  const fmt = new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    year:'numeric', month:'2-digit', day:'2-digit',
+    hour:'2-digit', minute:'2-digit', second:'2-digit',
+    hour12: false
+  });
+  const p = {};
+  fmt.formatToParts(date).forEach(x => p[x.type] = x.value);
+  // Intl sometimes returns "24" for midnight
+  const h = +p.hour === 24 ? 0 : +p.hour;
+  const dow = new Date(date.toLocaleString('en-US', {timeZone: tz})).getDay();
+  return { h, m: +p.minute, s: +p.second, dow };
+}
+
+function formatLocalTime(tz) {
+  const t = getLocalParts(tz);
+  return pad(t.h) + ':' + pad(t.m) + ':' + pad(t.s);
+}
+
+function pad(n) { return String(n).padStart(2,'0'); }
+
+function isWorking(region, date) {
+  const t = getLocalParts(region.tz, date);
+  const hf = t.h + t.m / 60;
+  return region.workDays.includes(t.dow) && hf >= region.peakStart && hf < region.peakEnd;
+}
+
+// Real activity level: position within the working window using a bell curve
+function activityLevel(region) {
+  const t = getLocalParts(region.tz);
+  const hf = t.h + t.m / 60;
+  if (!region.workDays.includes(t.dow) || hf < region.peakStart || hf >= region.peakEnd) return 0;
+  const mid = (region.peakStart + region.peakEnd) / 2;
+  const spread = (region.peakEnd - region.peakStart) / 2;
+  const n = (hf - mid) / spread;
+  return Math.round(Math.min(100, Math.max(8, Math.exp(-n*n*1.5) * 92 + 8)));
+}
+
+// ═══════════════════════════════════════════════════
+// BEST TIME — real computation for today
+// ═══════════════════════════════════════════════════
+function computeBestTimes() {
+  const now = new Date();
+  const todayBase = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+
+  const hourScores = Array.from({length: 24}, (_, utcH) => {
+    const testDate = new Date(todayBase + utcH * 3600000);
+    const active = REGIONS.filter(r => isWorking(r, testDate)).length;
+    return { utcH, active };
+  });
+
+  const maxActive = Math.max(...hourScores.map(s => s.active));
+  const peakHours = hourScores.filter(s => s.active === maxActive && maxActive > 0).map(s => s.utcH);
+
+  const activeHours = hourScores.filter(s => s.active > 0);
+  const minActive = activeHours.length ? Math.min(...activeHours.map(s => s.active)) : 0;
+  const quietHours = hourScores.filter(s => s.active === 0).map(s => s.utcH);
+  const quietFallback = hourScores.filter(s => s.active === minActive && s.active > 0).map(s => s.utcH);
+
+  return { hourScores, peakHours, quietHours: quietHours.length ? quietHours : quietFallback, maxActive, minActive };
+}
+
+function utcHToLocal(utcH) {
+  const now = new Date();
+  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), utcH));
+  return d.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+function rangeLabel(hours) {
+  if (!hours.length) return '—';
+  const sorted = [...hours].sort((a,b)=>a-b);
+  return utcHToLocal(sorted[0]) + ' – ' + utcHToLocal((sorted[sorted.length-1]+1)%24);
+}
+
+function renderBestTime() {
+  const { hourScores, peakHours, quietHours, maxActive } = computeBestTimes();
+  const now = new Date();
+
+  document.getElementById('todayDate').textContent =
+    now.toLocaleDateString(currentLang==='ar'?'ar-SA':'en-US', {weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+  // Active regions at peak
+  const peakTestDate = peakHours.length
+    ? new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), peakHours[0]))
+    : now;
+  const atPeak = REGIONS.filter(r => isWorking(r, peakTestDate));
+
+  const isQuietZero = quietHours.length > 0 && hourScores.find(s=>s.utcH===quietHours[0])?.active === 0;
+
+  const peakRange = rangeLabel(peakHours);
+  const quietRange = rangeLabel(quietHours);
+
+  if (currentLang === 'ar') {
+    document.getElementById('bestTimeBlock').innerHTML = `
+      <div class="best-slot">
+        <div class="best-slot-title">🔥 أوج النشاط — ${maxActive} مناطق نشطة</div>
+        <div class="best-slot-time">${peakRange} <span style="font-size:.68rem;color:var(--muted)">بتوقيتك</span></div>
+        <div class="best-slot-why">المناطق النشطة: ${atPeak.map(r=>r.nameAr).join(' · ') || '—'}</div>
+      </div>
+      <div class="best-slot low-slot">
+        <div class="best-slot-title">🌙 أهدأ وقت للعمل المركّز</div>
+        <div class="best-slot-time">${quietRange} <span style="font-size:.68rem;color:var(--muted)">بتوقيتك</span></div>
+        <div class="best-slot-why">${isQuietZero?'لا توجد مناطق نشطة — أقل تشويش':'أقل تداخل ممكن — أقل ازدحام'}</div>
+      </div>`;
+  } else {
+    document.getElementById('bestTimeBlock').innerHTML = `
+      <div class="best-slot">
+        <div class="best-slot-title">🔥 Peak Activity — ${maxActive} regions active</div>
+        <div class="best-slot-time">${peakRange} <span style="font-size:.68rem;color:var(--muted)">your local time</span></div>
+        <div class="best-slot-why">Active: ${atPeak.map(r=>r.name).join(' · ') || '—'}</div>
+      </div>
+      <div class="best-slot low-slot">
+        <div class="best-slot-title">🌙 Quietest Window for Deep Work</div>
+        <div class="best-slot-time">${quietRange} <span style="font-size:.68rem;color:var(--muted)">your local time</span></div>
+        <div class="best-slot-why">${isQuietZero?'No regions active — minimal interruptions':'Fewest overlapping regions'}</div>
+      </div>`;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// GAUGE
+// ═══════════════════════════════════════════════════
+function drawGauge(active, total) {
+  const c = document.getElementById('gaugeCanvas');
+  const ctx = c.getContext('2d');
+  const w=c.width, h=c.height, cx=w/2, cy=h*.83, r=62;
+  ctx.clearRect(0,0,w,h);
+  const pct = total>0 ? active/total : 0;
+  const sA=Math.PI, eA=2*Math.PI, fill=sA+pct*(eA-sA);
+  const col = pct>.6?'#00f5c4':pct>.3?'#f59e0b':'#6366f1';
+
+  ctx.beginPath(); ctx.arc(cx,cy,r,sA,eA); ctx.lineWidth=10; ctx.strokeStyle='rgba(255,255,255,.06)'; ctx.lineCap='round'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx,cy,r,sA,fill); ctx.lineWidth=10; ctx.strokeStyle=col; ctx.lineCap='round'; ctx.shadowBlur=16; ctx.shadowColor=col; ctx.stroke(); ctx.shadowBlur=0;
+
+  const nA=sA+pct*Math.PI;
+  ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+(r-18)*Math.cos(nA),cy+(r-18)*Math.sin(nA));
+  ctx.lineWidth=2; ctx.strokeStyle='rgba(255,255,255,.6)'; ctx.lineCap='round'; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx,cy,4,0,Math.PI*2); ctx.fillStyle='rgba(255,255,255,.3)'; ctx.fill();
+  document.getElementById('gaugeVal').textContent = active + ' / ' + total;
+}
+
+// ═══════════════════════════════════════════════════
+// RENDER REGIONS
+// ═══════════════════════════════════════════════════
+function renderRegions() {
+  const list = document.getElementById('regionList');
+  list.innerHTML = '';
+  let activeCount = 0;
+
+  REGIONS.forEach(r => {
+    const working = isWorking(r);
+    const lvl = activityLevel(r);
+    const localTime = formatLocalTime(r.tz);
+    if (working) activeCount++;
+
+    const pillColor = working ? r.color : '#475569';
+    const div = document.createElement('div');
+    div.className = 'region-item' + (working?' active':'');
+    div.style.color = r.color;
+    div.innerHTML = `
+      <span class="region-flag">${r.flag}</span>
+      <div class="region-info">
+        <div class="region-name en-t">${r.name}</div>
+        <div class="region-name ar-t" style="display:none">${r.nameAr}</div>
+        <div class="region-time">${localTime} ${working?'⚡':'🌙'}</div>
+      </div>
+      <div class="region-bar-wrap">
+        <div class="region-bar"><div class="region-fill" style="width:${lvl}%;background:${working?r.color:'#1e293b'}"></div></div>
+        <div class="region-pct">${lvl}%</div>
+      </div>
+      <div class="status-pill en-t" style="color:${pillColor};border-color:${pillColor}">${working?'ACTIVE':'OFF'}</div>
+      <div class="status-pill ar-t" style="display:none;color:${pillColor};border-color:${pillColor}">${working?'نشط':'خامل'}</div>`;
+    list.appendChild(div);
+
+    // Map pin update
+    const pin = document.getElementById('pin-'+r.id);
+    const pu = document.getElementById('pu-'+r.id);
+    if (pin) {
+      const dot = pin.querySelector('.pin-dot');
+      dot.style.borderColor = working ? r.color : '#334155';
+      dot.style.background   = working ? r.color+'44' : 'rgba(0,0,0,.4)';
+      dot.style.boxShadow    = working ? `0 0 10px ${r.color}99` : 'none';
+      pin.classList.toggle('pin-active', working);
+    }
+    if (pu) pu.textContent = working ? lvl+'%' : (currentLang==='ar'?'خامل':'off');
+  });
+
+  document.getElementById('sActive').textContent = activeCount;
+  document.getElementById('rCount').textContent = activeCount + (currentLang==='ar'?' نشطة':' active');
+  drawGauge(activeCount, REGIONS.length);
+  return activeCount;
+}
+
+// ═══════════════════════════════════════════════════
+// CLOCKS
+// ═══════════════════════════════════════════════════
+function renderClocks() {
+  const grid = document.getElementById('clockGrid');
+  grid.innerHTML = '';
+  REGIONS.forEach(r => {
+    const t = formatLocalTime(r.tz);
+    const working = isWorking(r);
+    const div = document.createElement('div');
+    div.className = 'clock-item' + (working?' active':'');
+    div.innerHTML = `
+      <div class="clock-flag">${r.flag}</div>
+      <div class="clock-time" style="color:${working?r.color:'var(--muted)'}">${t}</div>
+      <div class="clock-name en-t">${r.name}</div>
+      <div class="clock-name ar-t" style="display:none">${r.nameAr}</div>
+      <div class="clock-status" style="color:${working?r.color:'#475569'};border-color:currentColor">
+        <span class="en-t">${working?'Working':'Off-hours'}</span>
+        <span class="ar-t" style="display:none">${working?'ساعات العمل':'خارج الدوام'}</span>
+      </div>`;
+    grid.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// STATUS BAR
+// ═══════════════════════════════════════════════════
+function updateStatus(activeCount) {
+  const now = new Date();
+  document.getElementById('sUtc').textContent = now.toUTCString().slice(17,22);
+  const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const daysAr=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  document.getElementById('sDay').textContent = currentLang==='ar' ? daysAr[now.getDay()] : days[now.getDay()];
+  document.getElementById('mapUtc').textContent = now.toUTCString().slice(17,25)+' UTC';
+
+  const dot=document.getElementById('sDot');
+  const lbl=document.getElementById('sLabel');
+  const sub=document.getElementById('sSub');
+  let color, enL, arL, enS, arS;
+  if (activeCount>=4) {
+    color='var(--high)'; enL='HIGH AI ACTIVITY'; arL='نشاط ذكاء اصطناعي مرتفع';
+    enS=`${activeCount} of ${REGIONS.length} regions in business hours`;
+    arS=`${activeCount} من ${REGIONS.length} مناطق في ساعات العمل`;
+  } else if (activeCount>=2) {
+    color='var(--moderate)'; enL='MODERATE ACTIVITY'; arL='نشاط متوسط';
+    enS=`${activeCount} regions currently working`; arS=`${activeCount} مناطق تعمل حالياً`;
+  } else {
+    color='var(--low)'; enL='LOW ACTIVITY'; arL='نشاط منخفض';
+    enS=activeCount===0?'All regions off-hours':'1 region active';
+    arS=activeCount===0?'جميع المناطق خارج الدوام':'منطقة واحدة نشطة';
+  }
+  dot.style.color=color; lbl.textContent=currentLang==='ar'?arL:enL; sub.textContent=currentLang==='ar'?arS:enS;
+}
+
+// ═══════════════════════════════════════════════════
+// LIVE FEED — messages reflect real working state
+// ═══════════════════════════════════════════════════
+function addFeedEvent() {
+  if (!isLive) return;
+  const r = REGIONS[Math.floor(Math.random()*REGIONS.length)];
+  const working = isWorking(r);
+  const t = getLocalParts(r.tz);
+  const hf = t.h + t.m/60;
+  const isWeekend = !r.workDays.includes(t.dow);
+
+  let msg;
+  if (currentLang==='ar') {
+    const rn = r.nameAr;
+    if (isWeekend)      msg=`${rn} — عطلة نهاية الأسبوع، لا نشاط مهني`;
+    else if (!working && hf < r.peakStart) msg=`${rn} — قبل بداية الدوام (${pad(r.peakStart)}:00)`;
+    else if (!working && hf >= r.peakEnd)  msg=`${rn} — انتهى الدوام الرسمي`;
+    else if (working && Math.abs(hf - r.peakStart) < .5) msg=`${rn} — بداية يوم العمل`;
+    else if (working && Math.abs(hf-(r.peakStart+r.peakEnd)/2) < .5) msg=`${rn} — في أوج نشاطها (منتصف النهار)`;
+    else if (working && Math.abs(hf - r.peakEnd) < .5) msg=`${rn} — اقتراب نهاية الدوام`;
+    else if (working) msg=`${rn} — نشطة حالياً`;
+    else msg=`${rn} — خارج ساعات العمل`;
+  } else {
+    const rn = r.name;
+    if (isWeekend)      msg=`${rn} — weekend, no business activity`;
+    else if (!working && hf < r.peakStart) msg=`${rn} — pre-hours (opens ${pad(r.peakStart)}:00 local)`;
+    else if (!working && hf >= r.peakEnd)  msg=`${rn} — business hours ended`;
+    else if (working && Math.abs(hf - r.peakStart) < .5) msg=`${rn} — workday started`;
+    else if (working && Math.abs(hf-(r.peakStart+r.peakEnd)/2) < .5) msg=`${rn} — peak midday activity`;
+    else if (working && Math.abs(hf - r.peakEnd) < .5) msg=`${rn} — approaching end of workday`;
+    else if (working) msg=`${rn} — currently active`;
+    else msg=`${rn} — off-hours`;
+  }
+
+  feedCount++;
+  document.getElementById('feedBadge').textContent = feedCount;
+  const ts = new Date().toTimeString().slice(0,8);
+  const item = document.createElement('div');
+  item.className='feed-item';
+  item.style.borderColor=r.color;
+  item.innerHTML=`<span class="feed-time">${ts}</span><span class="feed-text">${msg}</span>`;
+  document.getElementById('activityFeed').insertBefore(item, document.getElementById('activityFeed').firstChild);
+  while(document.getElementById('activityFeed').children.length>20) document.getElementById('activityFeed').lastChild.remove();
+}
+
+// ═══════════════════════════════════════════════════
+// 24H CHART — real overlap count per UTC hour today
+// ═══════════════════════════════════════════════════
+function build24hChart() {
+  const { hourScores } = computeBestTimes();
+  const now = new Date();
+  const curH = now.getUTCHours();
+  const labels = hourScores.map(s=>{
+    const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),s.utcH));
+    return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  });
+  const ctx = document.getElementById('lineChart').getContext('2d');
+  if(charts.line) charts.line.destroy();
+  charts.line = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        label:'Regions working',
+        data: hourScores.map(s=>s.active),
+        backgroundColor: hourScores.map((s,i)=>i===curH?'rgba(0,245,196,.7)':s.active>=4?'rgba(0,245,196,.25)':s.active>=2?'rgba(245,158,11,.25)':s.active>0?'rgba(99,102,241,.2)':'rgba(255,255,255,.04)'),
+        borderColor:     hourScores.map((s,i)=>i===curH?'#00f5c4':s.active>=4?'#00f5c4':s.active>=2?'#f59e0b':s.active>0?'#6366f1':'#1e293b'),
+        borderWidth:1, borderRadius:3
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          backgroundColor:'rgba(3,7,18,.9)',borderColor:'rgba(255,255,255,.08)',borderWidth:1,
+          titleColor:'#f1f5f9',bodyColor:'#94a3b8',
+          titleFont:{family:'JetBrains Mono',size:11},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`${c.raw} of ${REGIONS.length} regions working`}
+        }
+      },
+      scales:{
+        x:{grid:{color:'rgba(255,255,255,.03)'},ticks:{color:'#475569',font:{family:'JetBrains Mono',size:9},maxTicksLimit:12}},
+        y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#475569',font:{family:'JetBrains Mono',size:10},stepSize:1},min:0,max:REGIONS.length}
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// DONUT — real working hours per region today
+// ═══════════════════════════════════════════════════
+function buildDonut() {
+  const now = new Date();
+  // For each region, count how many UTC hours today they have working hours
+  const hoursActive = REGIONS.map(r => {
+    let count = 0;
+    for (let h=0; h<24; h++) {
+      const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), h));
+      if (isWorking(r, d)) count++;
+    }
+    return count;
+  });
+  const ctx = document.getElementById('donutChart').getContext('2d');
+  if(charts.donut) charts.donut.destroy();
+  charts.donut = new Chart(ctx, {
+    type:'doughnut',
+    data:{
+      labels: REGIONS.map(r=>currentLang==='ar'?r.nameAr:r.name),
+      datasets:[{
+        data: hoursActive,
+        backgroundColor: REGIONS.map(r=>r.color+'33'),
+        borderColor: REGIONS.map(r=>r.color),
+        borderWidth:2,hoverBorderWidth:3
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,cutout:'66%',
+      plugins:{
+        legend:{position:'right',labels:{color:'#64748b',font:{family:'JetBrains Mono',size:10},padding:8,boxWidth:10}},
+        tooltip:{
+          backgroundColor:'rgba(3,7,18,.9)',borderColor:'rgba(255,255,255,.08)',borderWidth:1,
+          titleColor:'#f1f5f9',bodyColor:'#94a3b8',
+          titleFont:{family:'JetBrains Mono',size:11},bodyFont:{family:'JetBrains Mono',size:11},
+          callbacks:{label:c=>`${c.raw}h of working time today`}
+        }
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// FORECAST BAR — next 6 UTC hours, real counts
+// ═══════════════════════════════════════════════════
+function buildBarChart() {
+  const now = new Date();
+  const curH = now.getUTCHours();
+  const { hourScores } = computeBestTimes();
+  const next6 = Array.from({length:6},(_,i)=>hourScores[(curH+i+1)%24]);
+  const labels = Array.from({length:6},(_,i)=>{
+    const d=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate(),(curH+i+1)%24));
+    return d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+  });
+  const ctx = document.getElementById('barChart').getContext('2d');
+  if(charts.bar) charts.bar.destroy();
+  charts.bar = new Chart(ctx, {
+    type:'bar',
+    data:{
+      labels,
+      datasets:[{
+        label:'Regions active',
+        data:next6.map(s=>s.active),
+        backgroundColor:next6.map(s=>s.active>=4?'rgba(0,245,196,.5)':s.active>=2?'rgba(245,158,11,.5)':s.active>0?'rgba(99,102,241,.4)':'rgba(255,255,255,.05)'),
+        borderColor:next6.map(s=>s.active>=4?'#00f5c4':s.active>=2?'#f59e0b':s.active>0?'#6366f1':'#1e293b'),
+        borderWidth:1,borderRadius:4
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{
+        backgroundColor:'rgba(3,7,18,.9)',borderColor:'rgba(255,255,255,.08)',borderWidth:1,
+        titleColor:'#f1f5f9',bodyColor:'#94a3b8',
+        titleFont:{family:'JetBrains Mono',size:11},bodyFont:{family:'JetBrains Mono',size:11},
+        callbacks:{label:c=>`${c.raw} of ${REGIONS.length} regions working`}
+      }},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#475569',font:{family:'JetBrains Mono',size:10}}},
+        y:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#475569',font:{family:'JetBrains Mono',size:10},stepSize:1},min:0,max:REGIONS.length}
+      }
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// MAP LINES
+// ═══════════════════════════════════════════════════
+function drawMapLines() {
+  const svg=document.getElementById('mapSvg');
+  const mb=document.getElementById('mapBg');
+  const w=mb.offsetWidth, h=mb.offsetHeight;
+  svg.setAttribute('viewBox',`0 0 ${w} ${h}`);
+  svg.innerHTML='';
+  const pairs=[['sv','ny'],['ny','ldn'],['ldn','ber'],['ber','ara'],['ara','blr']];
+  pairs.forEach(([a,b])=>{
+    const pa=PIN_POS[a],pb=PIN_POS[b];
+    const active=isWorking(REGIONS.find(r=>r.id===a))||isWorking(REGIONS.find(r=>r.id===b));
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',pa.x*w);line.setAttribute('y1',pa.y*h+18);
+    line.setAttribute('x2',pb.x*w);line.setAttribute('y2',pb.y*h+18);
+    line.setAttribute('stroke',active?'rgba(0,245,196,0.28)':'rgba(255,255,255,0.05)');
+    line.setAttribute('stroke-width','1');
+    if(active){line.setAttribute('stroke-dasharray','4 6');line.style.animation='dashAnim 2s linear infinite';}
+    svg.appendChild(line);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// CONTROLS
+// ═══════════════════════════════════════════════════
+function toggleLive() {
+  isLive=!isLive;
+  document.getElementById('modeSwitch').classList.toggle('on',isLive);
+}
+
+function setLang(lang) {
+  currentLang=lang;
+  document.querySelectorAll('.lang-btn').forEach(b=>{
+    b.classList.toggle('active',(lang==='ar'&&b.textContent.trim()==='عربي')||(lang==='en'&&b.textContent.trim()==='EN'));
+  });
+  const rtl=lang==='ar';
+  document.body.classList.toggle('rtl',rtl);
+  document.documentElement.setAttribute('dir',rtl?'rtl':'ltr');
+  document.documentElement.setAttribute('lang',lang);
+  document.querySelectorAll('.en-t').forEach(e=>e.style.display=rtl?'none':'');
+  document.querySelectorAll('.ar-t').forEach(e=>e.style.display=rtl?'':'none');
+  renderBestTime();
+  buildDonut();
+  tick();
+}
+
+// ═══════════════════════════════════════════════════
+// TICK — every second
+// ═══════════════════════════════════════════════════
+function tick() {
+  if (!isLive) return;
+  const active = renderRegions();
+  renderClocks();
+  updateStatus(active);
+}
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+function init() {
+  tick();
+  build24hChart();
+  buildDonut();
+  buildBarChart();
+  renderBestTime();
+  setTimeout(drawMapLines, 200);
+
+  setInterval(tick, 1000);
+  setInterval(addFeedEvent, 8000);
+  setInterval(drawMapLines, 6000);
+  setInterval(()=>{ build24hChart(); buildBarChart(); }, 60000);
+  setInterval(renderBestTime, 3600000); // refreshes daily naturally
+
+  // Seed feed
+  [600,1400,2200].forEach(d=>setTimeout(addFeedEvent,d));
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
