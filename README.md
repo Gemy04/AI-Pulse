@@ -2,8 +2,6 @@
 
 > A stunning, real-time dashboard to monitor global working hours and optimize your productivity, operating entirely on your browser.
 
-![AI Pulse](https://via.placeholder.com/1200x630/030712/00f5c4?text=AI+Pulse+-+Global+Usage+Monitor)
-
 ## 🌟 Overview
 
 **AI Pulse** is a sleek, modern, and fully client-side dashboard that visualizes global working hours across major tech hubs. Built with a futuristic "liquid glass" aesthetic and fluid animations, it uses your local device clock and the real IANA timezone database to accurately determine when key international regions are online and active.
